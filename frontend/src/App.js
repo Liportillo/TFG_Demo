@@ -1,13 +1,12 @@
-// Contenido completo para: frontend/src/App.js
-
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
-import './App.css'; // Importa nuestros nuevos estilos
+import './App.css'; 
+import ProgressBar from './ProgressBar'; // Importamos el componente de D3.js
 
 // --- Constantes de la API ---
 const API_BASE_URL = 'http://127.0.0.1:8000'; 
 
-// --- IDs de ejemplo (sacados de la base de datos que creamos) ---
+// --- IDs de ejemplo (sacados de la base de datos) ---
 const STUDENT_ID = 2; // ID de 'Lisandro Portillo'
 const COURSE_ID = 1;  // ID de 'Introducción a Data Science'
 
@@ -16,7 +15,7 @@ function App() {
   const [dashboardData, setDashboardData] = useState(null);
   const [realtimeData, setRealtimeData] = useState([]);
   const [iaAlert, setIaAlert] = useState(null);
-  const [gamificationResult, setGamificationResult] = useState(null); // <-- MODIFICACIÓN: Estado para CU08
+  const [gamificationResult, setGamificationResult] = useState(null);
   const [analysisMessage, setAnalysisMessage] = useState(''); 
   const [evaluationResult, setEvaluationResult] = useState(null);
   const [reportData, setReportData] = useState(null); 
@@ -29,8 +28,8 @@ function App() {
   const [isLoadingReport, setIsLoadingReport] = useState(false); 
   
   // --- Refs ---
-  const effectRan = useRef(false); // Para el useEffect
-  const isAnalyzingRef = useRef(false); // Para el handler
+  const effectRan = useRef(false); 
+  const isAnalyzingRef = useRef(false); 
 
   // --- (CU04) Lógica del monitor ---
   const fetchMonitor = useCallback(async () => {
@@ -43,40 +42,36 @@ function App() {
     } finally {
       setLoadingMonitor(false);
     }
-  }, []); // useCallback con array vacío
+  }, []); 
+
+  // --- (CU03) Cargar el Dashboard ---
+  const fetchDashboard = useCallback(async () => {
+    try {
+      setLoadingDashboard(true);
+      const response = await axios.get(`${API_BASE_URL}/api/cu03/dashboard/${STUDENT_ID}`);
+      setDashboardData(response.data);
+    } catch (err) {
+      console.error("Error cargando el dashboard (CU03):", err);
+    } finally {
+      setLoadingDashboard(false);
+    }
+  }, []); // Dependencia vacía, solo se define
 
   // --- useEffect se ejecuta cuando el componente se carga por primera vez ---
   useEffect(() => {
     
-    // Control para evitar doble ejecución
     if (effectRan.current === true) {
       return; 
     }
     
-    // --- 1. Cargar el Dashboard (CU03) ---
-    const fetchDashboard = async () => {
-      try {
-        setLoadingDashboard(true);
-        const response = await axios.get(`${API_BASE_URL}/api/cu03/dashboard/${STUDENT_ID}`);
-        setDashboardData(response.data);
-      } catch (err) {
-        console.error("Error cargando el dashboard (CU03):", err);
-      } finally {
-        setLoadingDashboard(false);
-      }
-    };
-
     fetchDashboard();
     fetchMonitor();
     
-    // Marcamos el 'ref' para que no se repita
     return () => {
       effectRan.current = true;
     };
     
-  }, [fetchMonitor]); // Añadir fetchMonitor como dependencia
-
-  // --- Funciones para ejecutar con botones (Acciones del Usuario) ---
+  }, [fetchDashboard, fetchMonitor]); // Añadir dependencias
 
   // --- Ejecutar Análisis de Datos (CU02) ---
   const handleRunAnalysis = async () => {
@@ -90,13 +85,13 @@ function App() {
       setIsAnalyzing(true); 
       setAnalysisMessage("Procesando análisis de datos (CU02)...");
       setEvaluationResult(null); 
+      setIaAlert(null); // Limpiamos alerta de IA
       
       const response = await axios.post(`${API_BASE_URL}/api/cu02/analyze_data/${STUDENT_ID}`);
       setAnalysisMessage(response.data.mensaje);
 
       // Recargar el dashboard después de analizar
-      const dashResponse = await axios.get(`${API_BASE_URL}/api/cu03/dashboard/${STUDENT_ID}`);
-      setDashboardData(dashResponse.data);
+      fetchDashboard();
 
     } catch (err) {
       console.error("Error analizando datos (CU02):", err);
@@ -142,22 +137,22 @@ function App() {
   // --- Ejecutar predicción de IA (CU07) ---
   const handleRunIAPrediction = async () => {
     try {
-      setIaAlert({ mensaje_alerta: "Procesando predicción de IA..." });
+      setIaAlert({ mensaje_alerta: "Procesando predicción de IA...", riesgo_predicho: 0 });
       const response = await axios.post(`${API_BASE_URL}/api/cu07/predict_ia/${STUDENT_ID}`);
       setIaAlert(response.data);
-    } catch (err)
- {
+    } catch (err) {
       console.error("Error ejecutando la predicción (CU07):", err);
-      setIaAlert({ mensaje_alerta: "Error al procesar la predicción.", riesgo_predicho: -1 });
+      const errorMsg = err.response?.data?.detail || "Error al procesar la predicción.";
+      setIaAlert({ mensaje_alerta: errorMsg, riesgo_predicho: -1 });
     }
   };
 
-  // --- MODIFICACIÓN: Ejecutar chequeo de Gamificación (CU08) ---
+  // --- Ejecutar chequeo de Gamificación (CU08) ---
   const handleCheckGamification = async () => {
     try {
       setGamificationResult({ nuevos_logros: [], mensaje_sugerencia: "Buscando nuevos logros..." });
       const response = await axios.post(`${API_BASE_URL}/api/cu08/check_achievements/${STUDENT_ID}`);
-      setGamificationResult(response.data); // Recibe {nuevos_logros: [], mensaje_sugerencia: "..."}
+      setGamificationResult(response.data); 
     } catch (err) {
       console.error("Error chequeando gamificación (CU08):", err);
       setGamificationResult({ nuevos_logros: [], mensaje_sugerencia: "Error al conectar con el servicio de gamificación." });
@@ -171,13 +166,16 @@ function App() {
       actividad_id: 3, // ID de 'Foro de Discusión 1'
       completado: true,
       tiempo_interaccion_min: 15,
-      calificacion: null
+      calificacion: null,
+      fecha_registro: new Date().toISOString() // Enviamos fecha actual
     };
 
     try {
       alert("Simulando envío de datos: 'Participación en Foro 1'...");
       const response = await axios.post(`${API_BASE_URL}/api/cu01/capture_data`, mockData);
       alert(response.data.mensaje);
+      // Recargamos el dashboard para ver el nuevo dato
+      fetchDashboard();
     } catch (err) {
       console.error("Error capturando datos (CU01):", err);
       alert("Error al guardar los datos.");
@@ -185,7 +183,7 @@ function App() {
   };
 
 
-  // --- Renderizado de la Interfaz (con las nuevas clases CSS) ---
+  // --- Renderizado de la Interfaz ---
 
   return (
     <div className="App">
@@ -212,11 +210,10 @@ function App() {
                 </div>
               )}
 
-              <p>
-                Progreso Total del Curso: 
-                <strong className="text-positive"> {dashboardData.progreso_total}%</strong>
-              </p>
-              <p>
+              <h4>Progreso Total del Curso:</h4>
+              <ProgressBar percentage={dashboardData.progreso_total} />
+              
+              <p style={{marginTop: '1rem'}}>
                 Tiempo Total de Interacción: 
                 <strong> {dashboardData.tiempo_total} min</strong>
               </p>
@@ -239,13 +236,15 @@ function App() {
               
               <h4>Actividades Registradas (Raw):</h4>
               <ul>
-                {dashboardData.actividades.map((act, index) => (
+                {dashboardData.actividades.length > 0 ? dashboardData.actividades.map((act, index) => (
                   <li key={index}>
                     {act.nombre_actividad} - 
                     (Completado: {act.completado ? 'Sí' : 'No'}) - 
                     (Calificación: {act.calificacion || 'N/A'})
                   </li>
-                ))}
+                )) : (
+                  <li>No hay actividades registradas. Envía datos con el simulador.</li>
+                )}
               </ul>
             </>
           ) : (
@@ -261,11 +260,11 @@ function App() {
             {isAnalyzing ? "Analizando..." : "Analizar Datos (CU02)"}
           </button>
           
-          <button className="btn-positive" onClick={handleEvaluateProgress} disabled={isEvaluating}>
+          <button className="btn-positive" onClick={handleEvaluateProgress} disabled={isAnalyzing || isEvaluating}>
             {isEvaluating ? "Evaluando..." : "Evaluar Progreso (CU05)"}
           </button>
 
-          <button className="btn-positive" onClick={handleRunIAPrediction}>
+          <button className="btn-positive" onClick={handleRunIAPrediction} disabled={isAnalyzing}>
             Ejecutar Predicción IA (CU07)
           </button>
           
@@ -293,16 +292,13 @@ function App() {
           )}
 
           {iaAlert && (
-            <div className={`alert ${iaAlert.riesgo_predicho > 40 ? 'alert-danger' : 'alert-success'}`}>
-              <strong>Alerta IA:</strong> {iaAlert.mensaje_alerta} 
-              {iaAlert.riesgo_predicho > 0 && ` (Riesgo: ${iaAlert.riesgo_predicho}%)`}
+            <div className={`alert ${iaAlert.riesgo_predicho > 70 ? 'alert-danger' : iaAlert.riesgo_predicho > 40 ? 'alert-warning' : 'alert-success'}`}>
+              <strong>Alerta IA:</strong> {iaAlert.mensaje_alerta}
             </div>
           )}
           
-          {/* --- MODIFICACIÓN: (CU08) Display de Gamificación --- */}
           {gamificationResult && (
             <div className="alert alert-info">
-              {/* Flujo 3: Actualiza dashboard con logros visibles */}
               {gamificationResult.nuevos_logros && gamificationResult.nuevos_logros.length > 0 ? (
                 <>
                   <strong style={{color: '#28a745'}}>¡Nuevos Logros Obtenidos!</strong>
@@ -313,7 +309,6 @@ function App() {
                   </ul>
                 </>
               ) : (
-                /* Flujo 1a: Sugiere actividades alternativas */
                 <>
                   <strong>Gamificación:</strong> {gamificationResult.mensaje_sugerencia}
                 </>
@@ -378,7 +373,7 @@ function App() {
                       <li key={index} style={{color: '#333'}}>
                         <strong>{estudiante.nombre}:</strong> 
                         &nbsp;{estudiante.actividades_registradas} activ., 
-                        Promedio: {estudiante.promedio_calificacion ? parseFloat(estudiante.promedio_calificacion).toFixed(2) : 'N/A'}, 
+                        Promedio: {estudiante.promedio_calificacion ? estudiante.promedio_calificacion : 'N/A'}, 
                         Tiempo Total: {estudiante.tiempo_total_curso} min.
                       </li>
                     ))}

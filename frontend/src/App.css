@@ -3,7 +3,7 @@
   text-align: center;
 }
 
-/* Encabezado (ahora usa el fondo claro) */
+/* Encabezado */
 .App-header {
   background-color: #f4f7f6; /* Fondo Principal */
   min-height: 100vh;
@@ -148,4 +148,19 @@ button.btn-info:hover {
   background-color: #f3eef9;
   color: #4a2c82;
   border-color: #6f42c1;
+}
+
+/* --- NUEVOS ESTILOS PARA LA BARRA DE PROGRESO (D3.js) --- */
+.progress-bar-container {
+  margin-bottom: 1rem;
+  /* Centramos la barra */
+  display: flex;
+  justify-content: center;
+}
+
+/* --- Alertas de IA mejoradas --- */
+.alert-warning {
+  color: #855b00;
+  background-color: #fff3cd;
+  border-color: #ffeeba;
 }
